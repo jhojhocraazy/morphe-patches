@@ -14,10 +14,10 @@ group = "dev.jhojhocraazy.morphe"
 
 patches {
     about {
-        name = "Morphe Patches"
-        description = "Morphe Patcher patches for Adobe Scan, Chord AI, Lyfta, Sticker.ly, and Windy.com."
-        source = "https://github.com/jhojhocraazy/morphe-patches"
+        name = "jhojhocraazy patches"
+        description = "Patches personalizados mantidos por jhojhocraazy (Adobe Scan, Chord AI, Lyfta, Sticker.ly e Windy)."
         author = "jhojhocraazy"
+        source = "git@github.com:jhojhocraazy/morphe-patches.git"
         contact = "https://github.com/jhojhocraazy"
         website = "https://github.com/jhojhocraazy/morphe-patches"
         license = "GPLv3"

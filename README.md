@@ -1,6 +1,21 @@
-# morphe-patches
+# jhojhocraazy patches
 
 Monorepo de patches Morphe (`software.morphe.patches` 2.3.1, Morphe Patcher 2.9.0) para Android `arm64-v8a`.
+
+## Como adicionar no Morphe Manager
+
+[![Última release](https://img.shields.io/github/v/release/jhojhocraazy/morphe-patches?label=release)](https://github.com/jhojhocraazy/morphe-patches/releases/latest)
+
+1. Abra o **Morphe Manager** e toque em **Sources** na barra inferior.
+2. Toque em **+** e selecione a aba **Remote**.
+3. Cole a URL do repositório:
+
+   ```text
+   https://github.com/jhojhocraazy/morphe-patches
+   ```
+
+4. Aguarde a validação da URL e toque em **Add**.
+5. A fonte remota é mantida atualizada automaticamente pelo Morphe Manager; use o botão **Update** no cartão da fonte para buscar a versão mais recente na hora.
 
 ## Apps suportados
 
