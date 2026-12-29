@@ -45,7 +45,7 @@ A fonte de verdade de pacotes, versões, ABI e política de atualização é [`a
 ## 🩹 Patches
 
 <!-- PATCHES_START -->
-> **[v1.1.0](https://github.com/jhojhocraazy/morphe-patches/releases/tag/v1.1.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;7 patches no total
+> **[v1.1.1](https://github.com/jhojhocraazy/morphe-patches/releases/tag/v1.1.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;7 patches no total
 <details open>
 <summary>📦 Adobe Scan&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
@@ -88,7 +88,7 @@ A fonte de verdade de pacotes, versões, ABI e política de atualização é [`a
 | 💊&nbsp;Patch | 📜&nbsp;Descrição | ⚙️&nbsp;Opções |
 |----------|----------------|-----------|
 | [Bypass license verification](#bypass-license-verification) | Bypasses Google Play license verification (PairIP) so the patched app starts without license errors, paywalls or forced exits. |  |
-| [Open patched YouTube Music](#open-patched-youtube-music) | Opens the patched YouTube Music app from the workout music button instead of the stock YouTube Music package. | • YouTube Music package |
+| [Open patched YouTube Music](#open-patched-youtube-music) | Opens the patched YouTube Music app from the workout music button instead of the stock YouTube Music package. Supports Morphe, ReVanced, Anddea and Clone by default; custom packages may require a <queries> entry on Android 11+. | • YouTube Music package |
 | [Unlock premium features](#unlock-premium-features) | Unlocks Lyfta premium features by setting the client subscription tier to premium. |  |
 
 </details>
@@ -104,7 +104,7 @@ A fonte de verdade de pacotes, versões, ABI e política de atualização é [`a
 
 | 💊&nbsp;Patch | 📜&nbsp;Descrição | ⚙️&nbsp;Opções |
 |----------|----------------|-----------|
-| [Unlock Sticker.ly Plus](#unlock-sticker-ly-plus) | Unlocks Sticker.ly Plus subscription features without an active subscription. If you use Facebook login, uninstall the Facebook app first. |  |
+| [Unlock premium features](#unlock-premium-features) | Unlocks Sticker.ly Plus subscription features without an active subscription. If you use Facebook login, uninstall the Facebook app first. |  |
 
 </details>
 

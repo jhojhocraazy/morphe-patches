@@ -11,7 +11,7 @@ private const val SUBSCRIPTION_MODEL =
 
 @Suppress("unused", "DEPRECATION")
 val unlockPlusPatch = bytecodePatch(
-    name = "Unlock Sticker.ly Plus",
+    name = "Unlock premium features",
     description = "Unlocks Sticker.ly Plus subscription features without an active subscription. " +
         "If you use Facebook login, uninstall the Facebook app first.",
     default = true,

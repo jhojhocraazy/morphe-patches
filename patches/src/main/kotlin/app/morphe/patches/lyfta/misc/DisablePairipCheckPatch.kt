@@ -4,6 +4,8 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.patch.InstallerType
+import app.morphe.patcher.patch.PatchAvailability
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
@@ -246,9 +248,17 @@ val disablePairipCheckPatch = bytecodePatch(
     name = "Bypass license verification",
     description = "Bypasses Google Play license verification (PairIP) so the patched app starts " +
         "without license errors, paywalls or forced exits.",
-    default = false,
+    default = true,
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)
+
+    availability { installer, _ ->
+        when (installer) {
+            InstallerType.MOUNT -> PatchAvailability.UNAVAILABLE
+            InstallerType.STANDARD, InstallerType.SHIZUKU -> PatchAvailability.REQUIRED
+        }
+    }
+
     dependsOn(disablePairipManifestCleanupPatch)
 
     execute {

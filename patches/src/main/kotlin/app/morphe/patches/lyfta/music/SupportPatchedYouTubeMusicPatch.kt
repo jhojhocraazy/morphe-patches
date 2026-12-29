@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
+import app.morphe.patches.lyfta.misc.disablePairipCheckPatch
 import app.morphe.patches.lyfta.shared.COMPATIBILITY_LYFTA
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
@@ -82,11 +83,12 @@ private val youTubeMusicQueriesPatch = resourcePatch(
 val supportPatchedYouTubeMusicPatch = bytecodePatch(
     name = "Open patched YouTube Music",
     description = "Opens the patched YouTube Music app from the workout music button " +
-        "instead of the stock YouTube Music package.",
+        "instead of the stock YouTube Music package. Supports Morphe, ReVanced, Anddea and Clone " +
+        "by default; custom packages may require a <queries> entry on Android 11+.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)
-    dependsOn(youTubeMusicQueriesPatch)
+    dependsOn(youTubeMusicQueriesPatch, disablePairipCheckPatch)
 
     val youTubeMusicPackage by stringOption(
         key = "youTubeMusicPackage",
