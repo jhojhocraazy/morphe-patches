@@ -59,8 +59,9 @@ private const val FEATURE_FLAG_INTERFACE_MIN_BOOLEAN_METHODS = 14
 
 @Suppress("unused")
 val forceFeatureFlagsPatch = patch(
-    name = "Force feature flags",
-    description = "Forces Adobe Scan feature flags and subscription status checks to be treated as available.",
+    name = "Unlock premium features",
+    description = "Unlocks Adobe Scan premium features, including OCR, Acrobat Pro, Studio Lite and PDF Pack, " +
+        "by treating subscription checks as active.",
     default = true,
 ) {
     compatibleWith(

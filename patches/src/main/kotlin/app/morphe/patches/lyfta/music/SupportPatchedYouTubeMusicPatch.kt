@@ -50,9 +50,9 @@ object MusicIntentFingerprint : Fingerprint(
 // a custom option value needs its own <queries> entry because the resource patch cannot
 // read the option.
 private val youTubeMusicQueriesPatch = resourcePatch(
-    name = "Support patched YouTube Music",
-    description = "Points the workout music button at a patched YouTube Music app " +
-        "instead of the stock package, so the button opens it.",
+    name = "Open patched YouTube Music",
+    description = "Registers the patched YouTube Music packages so the workout music button " +
+        "can open them instead of the stock package.",
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)
 
@@ -80,9 +80,9 @@ private val youTubeMusicQueriesPatch = resourcePatch(
 
 @Suppress("unused")
 val supportPatchedYouTubeMusicPatch = bytecodePatch(
-    name = "Support patched YouTube Music",
-    description = "Points the workout music button at a patched YouTube Music app " +
-        "instead of the stock package, so the button opens it.",
+    name = "Open patched YouTube Music",
+    description = "Opens the patched YouTube Music app from the workout music button " +
+        "instead of the stock YouTube Music package.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)

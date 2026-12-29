@@ -24,8 +24,9 @@ private val HAS_ANY_REGEX = Regex(
 
 @Suppress("unused")
 val forceClientStatePatch = rawResourcePatch(
-    name = "Force client state",
-    description = "Forces Windy's JS subscription state to remain premium by patching the versioned mobile.js bundle.",
+    name = "Unlock premium features",
+    description = "Unlocks Windy Premium features by keeping the subscription state active " +
+        "in the app's mobile bundle.",
     default = true,
 ) {
     compatibleWith(

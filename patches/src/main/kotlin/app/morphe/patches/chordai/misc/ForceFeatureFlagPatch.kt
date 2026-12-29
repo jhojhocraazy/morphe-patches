@@ -21,8 +21,8 @@ internal object ForceFeatureFlagFingerprint : Fingerprint(
 
 @Suppress("unused")
 val forceFeatureFlagPatch = patch(
-    name = "ForceFeatureFlagPatch",
-    description = "Overrides local boolean state method to return true",
+    name = "Unlock premium features",
+    description = "Unlocks Chord AI premium features by treating the app's billing status as active.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_CHORDAI)

@@ -31,8 +31,8 @@ object TierBooleanGateFingerprint : Fingerprint(
 
 @Suppress("unused")
 val forceClientTierPatch = bytecodePatch(
-    name = "Force premium tier",
-    description = "Forces the client subscription tier to premium.",
+    name = "Unlock premium features",
+    description = "Unlocks Lyfta premium features by setting the client subscription tier to premium.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)

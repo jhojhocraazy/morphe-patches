@@ -222,8 +222,8 @@ private object ValidateLicenseResponseFingerprint : Fingerprint(
 )
 
 private val disablePairipManifestCleanupPatch = resourcePatch(
-    name = "Disable PairIP manifest entries",
-    description = "Removes PairIP's LicenseActivity and the CHECK_LICENSE permission from AndroidManifest.xml.",
+    name = "Remove license verification manifest entries",
+    description = "Removes the PairIP license activity and the Google Play license permission from AndroidManifest.xml.",
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)
 
@@ -243,8 +243,9 @@ private val disablePairipManifestCleanupPatch = resourcePatch(
 
 @Suppress("unused")
 val disablePairipCheckPatch = bytecodePatch(
-    name = "Disable PairIP check",
-    description = "Disables PairIP license verification checks and residual Play licensing/exit paths.",
+    name = "Bypass license verification",
+    description = "Bypasses Google Play license verification (PairIP) so the patched app starts " +
+        "without license errors, paywalls or forced exits.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_LYFTA)

@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
@@ -32,6 +34,22 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Resolve version
+        run: |
+          set -euo pipefail
+          GRADLE_VERSION=$(sed -n 's/^version = //p' gradle.properties)
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$GRADLE_VERSION"
+          fi
+          if [[ "$VERSION" != "$GRADLE_VERSION" ]]; then
+            echo "Tag v${VERSION} does not match gradle.properties version ${GRADLE_VERSION}." >&2
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
 
       - name: Build .mpp
         run: ./gradlew clean buildAndroid --console=plain
@@ -69,6 +87,16 @@ jobs:
           print(f"OK: {bundle} is a valid .mpp")
           PY
 
+      - name: Generate changelog and release metadata
+        run: |
+          python3 .github/scripts/generate_changelog.py \
+            --version "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --notes-out release-notes.md
+
+      - name: Generate README patches list
+        run: python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
+
       - name: Generate SHA256SUMS.txt
         run: |
           set -euo pipefail
@@ -82,47 +110,26 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
+          body_path: release-notes.md
           files: |
             release/*
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: true
+          prerelease: ${{ contains(env.TAG, '-') }}
 
-      - name: Publish patches-bundle.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish release metadata
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION=$(sed -n 's/^version = //p' gradle.properties)
-          fi
-          RELEASE=$(gh release view "v${VERSION}" --json body,publishedAt)
-          PUBLISHED_AT=$(jq -r .publishedAt <<<"$RELEASE" | sed 's/Z$//')
-          BODY=$(jq -r .body <<<"$RELEASE")
-          VERSION="$VERSION" PUBLISHED_AT="$PUBLISHED_AT" BODY="$BODY" python3 - <<'PY'
-          import json, os
-
-          version = os.environ["VERSION"]
-          payload = {
-              "created_at": os.environ["PUBLISHED_AT"],
-              "description": os.environ["BODY"],
-              "download_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{version}/patches-{version}.mpp",
-              "signature_download_url": "",
-              "version": version,
-          }
-          with open("patches-bundle.json", "w", encoding="utf-8", newline="\n") as handle:
-              json.dump(payload, handle, ensure_ascii=False, indent=2)
-              handle.write("\n")
-          PY
+          mkdir -p "$RUNNER_TEMP/release-metadata"
+          cp patches-bundle.json patches-list.json CHANGELOG.md README.md "$RUNNER_TEMP/release-metadata/"
           git fetch --depth=1 origin main
           git checkout -f -B main FETCH_HEAD
-          git add patches-bundle.json
+          cp "$RUNNER_TEMP/release-metadata/"* .
+          git add patches-bundle.json patches-list.json CHANGELOG.md README.md
           if git diff --cached --quiet; then
-            echo "patches-bundle.json already up to date"
+            echo "Release metadata already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: publish v${VERSION} in patches-bundle.json [skip ci]"
+          git commit -m "chore: publish v${VERSION} metadata [skip ci]"
           git push origin main
