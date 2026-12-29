@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/jhojhocraazy/morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-29)
+
+### ✨ New Features
+
+* Align repository layout, changelog automation and patch names with MorpheApp ([513bbc1](https://github.com/jhojhocraazy/morphe-patches/commit/513bbc1c3345d33793bf3c21d0a410bb23b19a4d))
+
 ## [1.0.1](https://github.com/jhojhocraazy/morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-29)
 
 ### ✨ New Features
