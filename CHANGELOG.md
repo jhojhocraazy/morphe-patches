@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/jhojhocraazy/morphe-patches/compare/v1.1.0...v1.1.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* Require Lyfta license bypass on non-root, document YouTube Music clients and standardize Sticker.ly patch name ([7581398](https://github.com/jhojhocraazy/morphe-patches/commit/75813989a6400209473a2b3cf87203b725c8de56))
+
 ## [1.1.0](https://github.com/jhojhocraazy/morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-29)
 
 ### ✨ New Features
