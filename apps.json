@@ -1,0 +1,53 @@
+{
+  "adobescan": {
+    "packageName": "com.adobe.scan.android",
+    "currentVersion": "26.12.14",
+    "currentVersionCode": 263884315,
+    "artifactType": "APKM",
+    "requiredAbi": "arm64-v8a",
+    "forbidNativePairip": true,
+    "mirror": "apkpure",
+    "autoUpdate": true
+  },
+  "chordai": {
+    "packageName": "com.chordai",
+    "currentVersion": "3.0.3",
+    "currentVersionCode": 30003,
+    "artifactType": "APKM",
+    "requiredAbi": "arm64-v8a",
+    "forbidNativePairip": true,
+    "mirror": "apkpure",
+    "autoUpdate": true
+  },
+  "lyfta": {
+    "packageName": "com.lyfta",
+    "currentVersion": "1.614",
+    "currentVersionCode": 614,
+    "artifactType": "XAPK",
+    "requiredAbi": "arm64-v8a",
+    "forbidNativePairip": true,
+    "mirror": "apkpure",
+    "autoUpdate": false,
+    "lockReason": "Lyfta >= 1.628 introduces native PairIP VM checks (libpairipcore.so / VMRunner); 1.614 is the last functional version without native PairIP and stays pinned."
+  },
+  "stickerly": {
+    "packageName": "com.snowcorp.stickerly.android",
+    "currentVersion": "3.44.0",
+    "currentVersionCode": 1034400,
+    "artifactType": "XAPK",
+    "requiredAbi": "arm64-v8a",
+    "forbidNativePairip": true,
+    "mirror": "apkpure",
+    "autoUpdate": true
+  },
+  "windy": {
+    "packageName": "com.windyty.android",
+    "currentVersion": "51.5.0",
+    "currentVersionCode": 5105001,
+    "artifactType": "APKM",
+    "requiredAbi": "arm64-v8a",
+    "forbidNativePairip": true,
+    "mirror": "apkpure",
+    "autoUpdate": true
+  }
+}

@@ -1,0 +1,120 @@
+name: Monitor app updates
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Chave do app em apps.json ou all"
+        required: true
+        default: all
+        type: string
+
+concurrency:
+  group: monitor-updates
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+env:
+  # Morphe CLI (desktop) v2.7.0 bundles Morphe Patcher 2.9.0.
+  MORPHE_CLI_VERSION: "2.7.0"
+  MORPHE_CLI_URL: "https://github.com/MorpheApp/morphe-desktop/releases/download/v2.7.0/morphe-desktop-2.7.0-all.jar"
+  MORPHE_CLI_SHA256: "7d6a28a58bd772f80646f6c4aa3bf5fae7836ded0702705750a5bd5d6144b583"
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    outputs:
+      has_candidates: ${{ steps.monitor.outputs.has_candidates }}
+      has_passed: ${{ steps.audit.outputs.has_passed }}
+      has_failures: ${{ steps.audit.outputs.has_failures }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install target verification dependencies
+        run: python -m pip install --disable-pip-version-check androguard
+
+      - name: Check for app updates
+        id: monitor
+        env:
+          TARGET_APP: ${{ inputs.app || 'all' }}
+        run: |
+          python scripts/check_updates.py \
+            --config apps.json \
+            --target "$TARGET_APP" \
+            --out-dir /tmp/candidates \
+            --report /tmp/monitor_output.json
+
+      - name: Set up JDK 17
+        id: java17
+        if: steps.monitor.outputs.has_candidates == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: steps.monitor.outputs.has_candidates == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      # Morphe CLI 2.7.0 is compiled for Java 21; Gradle keeps using JDK 17.
+      - name: Set up JDK 21 for Morphe CLI
+        id: java21
+        if: steps.monitor.outputs.has_candidates == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache Morphe CLI jar
+        id: cli_cache
+        if: steps.monitor.outputs.has_candidates == 'true'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/morphe-cli.jar
+          key: morphe-cli-${{ env.MORPHE_CLI_VERSION }}-${{ runner.os }}
+
+      - name: Download Morphe CLI jar
+        if: steps.monitor.outputs.has_candidates == 'true' && steps.cli_cache.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 -o /tmp/morphe-cli.jar "$MORPHE_CLI_URL"
+
+      - name: Verify Morphe CLI jar checksum
+        if: steps.monitor.outputs.has_candidates == 'true'
+        run: echo "$MORPHE_CLI_SHA256  /tmp/morphe-cli.jar" | sha256sum -c -
+
+      - name: Run audit pipeline
+        id: audit
+        if: steps.monitor.outputs.has_candidates == 'true'
+        env:
+          JAVA_HOME: ${{ steps.java17.outputs.path }}
+          MORPHE_CLI_JAVA: ${{ steps.java21.outputs.path }}/bin/java
+        run: |
+          python scripts/run_audit_pipeline.py \
+            --monitor-report /tmp/monitor_output.json \
+            --config apps.json \
+            --cli-jar /tmp/morphe-cli.jar \
+            --results /tmp/audit_results.json
+
+      - name: Publish governance
+        if: steps.audit.outputs.has_passed == 'true' || steps.audit.outputs.has_failures == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/publish_governance.py \
+            --results /tmp/audit_results.json \
+            --config apps.json \
+            --repo "${{ github.repository }}"

@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build .mpp
+        run: ./gradlew clean buildAndroid --console=plain
+
+      - name: Validate .mpp contents
+        run: |
+          python - <<'PY'
+          import pathlib
+          import sys
+          import zipfile
+
+          bundles = [
+              path
+              for path in sorted(pathlib.Path("patches/build/libs").glob("*.mpp"))
+              if not path.name.endswith(("-sources.mpp", "-javadoc.mpp"))
+          ]
+          if len(bundles) != 1:
+              sys.exit(f"Expected exactly 1 main .mpp, found {len(bundles)}: {bundles}")
+
+          bundle = bundles[0]
+          with zipfile.ZipFile(bundle) as archive:
+              bad = archive.testzip()
+              if bad is not None:
+                  sys.exit(f"Corrupt entry in {bundle}: {bad}")
+              names = set(archive.namelist())
+
+          required = ("classes.dex", "META-INF/morphe/patch-classes")
+          missing = [name for name in required if name not in names]
+          if missing:
+              sys.exit(f"{bundle} missing: {', '.join(missing)}")
+
+          print(f"OK: {bundle} contains {', '.join(required)}")
+          PY
+
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/verify_targets.py scripts/checks/*.py

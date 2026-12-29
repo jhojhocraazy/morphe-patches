@@ -1,0 +1,15 @@
+# Artefatos e builds
+*.apk
+*.xapk
+*.mpp
+build/
+patches/build/
+.gradle/
+__pycache__/
+.venv/
+
+# Diretorios temporarios
+tmp/
+temp/
+.tmp/
+*.tmp
