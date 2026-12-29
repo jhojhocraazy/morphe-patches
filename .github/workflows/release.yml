@@ -86,3 +86,43 @@ jobs:
             release/*
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
+
+      - name: Publish patches-bundle.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(sed -n 's/^version = //p' gradle.properties)
+          fi
+          RELEASE=$(gh release view "v${VERSION}" --json body,publishedAt)
+          PUBLISHED_AT=$(jq -r .publishedAt <<<"$RELEASE" | sed 's/Z$//')
+          BODY=$(jq -r .body <<<"$RELEASE")
+          VERSION="$VERSION" PUBLISHED_AT="$PUBLISHED_AT" BODY="$BODY" python3 - <<'PY'
+          import json, os
+
+          version = os.environ["VERSION"]
+          payload = {
+              "created_at": os.environ["PUBLISHED_AT"],
+              "description": os.environ["BODY"],
+              "download_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{version}/patches-{version}.mpp",
+              "signature_download_url": "",
+              "version": version,
+          }
+          with open("patches-bundle.json", "w", encoding="utf-8", newline="\n") as handle:
+              json.dump(payload, handle, ensure_ascii=False, indent=2)
+              handle.write("\n")
+          PY
+          git fetch --depth=1 origin main
+          git checkout -f -B main FETCH_HEAD
+          git add patches-bundle.json
+          if git diff --cached --quiet; then
+            echo "patches-bundle.json already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: publish v${VERSION} in patches-bundle.json [skip ci]"
+          git push origin main
