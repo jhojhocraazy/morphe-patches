@@ -23,6 +23,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime, timezone
+from html import unescape
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -32,7 +33,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 USER_AGENT = "Mozilla/5.0 (compatible; morphe-patches-monitor/1.0)"
 APKPURE_APP_URL = "https://apkpure.com/app/{package}"
-APKPURE_DOWNLOAD_URL = "https://d.apkpure.com/b/{kind}/{package}?version=latest"
+APKPURE_DOWNLOAD_URL = "https://d.apkpure.com/b/{kind}/{package}"
+VARIANT_GROUP_RE = re.compile(r'<div class="group-title">(?:<svg[\s\S]*?</svg>)?([^<]+)</div>')
+VARIANT_CODE_RE = re.compile(r'<span class="code one-line">\((\d+)\)</span>')
+VARIANT_LINK_RE = re.compile(r'<a class="download-btn" href="([^"]+)"')
 CONTENT_DISPOSITION_RE = re.compile(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', re.I)
 BASE64_META_RE = re.compile(r"^(?P<package>.+)_(?P<code>\d+)_(?P<hash>[0-9a-fA-F]+)$")
 VERSION_NAME_RE = re.compile(r'"versionName"\s*:\s*"([^"]+)"')
@@ -44,12 +48,14 @@ class MirrorError(RuntimeError):
     """Remote mirror unavailable or returned unusable metadata/artifact."""
 
 
-def fetch_page(package: str, timeout: float) -> tuple[str | None, int | None]:
+def fetch_page(package: str, timeout: float) -> tuple[str | None, int | None, str]:
     url = APKPURE_APP_URL.format(package=urllib.parse.quote(package))
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timeout) as response:
+        final_url = response.geturl()
         html = response.read(4_000_000).decode("utf-8", "replace")
-    return parse_page_metadata(html)
+    name, code = parse_page_metadata(html)
+    return name, code, final_url
 
 
 def parse_page_metadata(html: str) -> tuple[str | None, int | None]:
@@ -68,7 +74,7 @@ def fetch_download_metadata(
     package: str, artifact_type: str, timeout: float
 ) -> tuple[str | None, int | None]:
     kind = "APK" if artifact_type.lower() == "apk" else "XAPK"
-    url = APKPURE_DOWNLOAD_URL.format(kind=kind, package=urllib.parse.quote(package))
+    url = APKPURE_DOWNLOAD_URL.format(kind=kind, package=urllib.parse.quote(package)) + "?version=latest"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
     with urllib.request.urlopen(request, timeout=timeout) as response:
         final_url = response.geturl()
@@ -104,14 +110,63 @@ def parse_download_metadata(
     return version_name, version_code
 
 
+def parse_variants(html: str) -> list[dict]:
+    """Extract the "All Variants" list (architecture, versionCode, download URL) from an APKPure /download page."""
+    start = html.find("All Variants")
+    if start == -1:
+        return []
+    end = html.find("old-versions-module", start)
+    section = html[start:end] if end != -1 else html[start:]
+    groups = list(VARIANT_GROUP_RE.finditer(section))
+    variants = []
+    for index, group in enumerate(groups):
+        arch = group.group(1).strip()
+        block_end = groups[index + 1].start() if index + 1 < len(groups) else len(section)
+        for apk in section[group.end():block_end].split('<div class="apk"')[1:]:
+            link = VARIANT_LINK_RE.search(apk)
+            code = VARIANT_CODE_RE.search(apk)
+            if link and code:
+                variants.append(
+                    {"arch": arch, "version_code": int(code.group(1)), "url": unescape(link.group(1))}
+                )
+    return variants
+
+
+def fetch_variants(page_url: str, timeout: float) -> list[dict]:
+    url = page_url.rstrip("/") + "/download"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        html = response.read(4_000_000).decode("utf-8", "replace")
+    return parse_variants(html)
+
+
+def select_variant_url(variants: list[dict], version_code: int, arch: str) -> str | None:
+    for variant in variants:
+        if variant["version_code"] == version_code and variant["arch"] == arch:
+            return variant["url"]
+    return None
+
+
+def build_download_url(package: str, kind: str, version_code: int | None, required_abi: str | None) -> str:
+    """Deterministic fallback URL: specific versionCode + architecture, or latest when the code is unknown."""
+    base = APKPURE_DOWNLOAD_URL.format(kind=kind, package=urllib.parse.quote(package))
+    if version_code is None:
+        return f"{base}?version=latest"
+    query = f"versionCode={version_code}"
+    if required_abi:
+        query += f"&nc={urllib.parse.quote(required_abi)}"
+    return f"{base}?{query}"
+
+
 def fetch_latest(package: str, artifact_type: str, timeout: float) -> dict:
     errors: list[str] = []
     name: str | None = None
     code: int | None = None
+    page_url: str | None = None
     sources: list[str] = []
 
     try:
-        name, code = fetch_page(package, timeout)
+        name, code, page_url = fetch_page(package, timeout)
         sources.append("apkpure-page")
     except Exception as error:
         errors.append(f"page: {error}")
@@ -129,7 +184,7 @@ def fetch_latest(package: str, artifact_type: str, timeout: float) -> dict:
 
     if name is None and code is None:
         raise MirrorError("; ".join(errors) or "no version metadata found")
-    return {"version_name": name, "version_code": code, "source": "+".join(sources)}
+    return {"version_name": name, "version_code": code, "source": "+".join(sources), "page_url": page_url}
 
 
 def as_int(value) -> int | None:
@@ -268,7 +323,17 @@ def process_app(key: str, app: dict, args: argparse.Namespace) -> dict:
             return entry
 
         kind = "APK" if artifact_type == "apk" else "XAPK"
-        url = APKPURE_DOWNLOAD_URL.format(kind=kind, package=urllib.parse.quote(package))
+        required_abi = app.get("requiredAbi")
+        expected_code = as_int(latest["version_code"])
+        url = None
+        if expected_code is not None and required_abi and latest.get("page_url"):
+            try:
+                variants = fetch_variants(latest["page_url"], args.timeout)
+                url = select_variant_url(variants, expected_code, required_abi)
+            except Exception:
+                url = None
+        if url is None:
+            url = build_download_url(package, kind, expected_code, required_abi)
         version_label = f"{latest['version_name'] or 'latest'}_{latest['version_code'] or 'unknown'}"
         safe_label = re.sub(r"[^A-Za-z0-9._-]+", "_", version_label)
         dest = args.out_dir / key / f"{package}_{safe_label}.{artifact_type}"
@@ -277,7 +342,6 @@ def process_app(key: str, app: dict, args: argparse.Namespace) -> dict:
         download_file(url, dest, args.timeout)
         try:
             info = validate_artifact(dest, package)
-            expected_code = as_int(latest["version_code"])
             if expected_code is not None and info["version_code"] != expected_code:
                 raise MirrorError(
                     f"manifest versionCode {info['version_code']} != mirror versionCode {expected_code}"
@@ -296,7 +360,6 @@ def process_app(key: str, app: dict, args: argparse.Namespace) -> dict:
 
         entry["latestVersion"] = info["version_name"] or latest["version_name"]
         entry["latestVersionCode"] = info["version_code"]
-        required_abi = app.get("requiredAbi")
         if required_abi and required_abi not in info["abis"]:
             discard(dest)
             entry["status"] = "skipped_abi"
@@ -332,6 +395,33 @@ def self_check() -> int:
     final_url = f"https://data.winudf.com/XAPK/{segment}?_p=com.x"
     disposition = 'attachment; filename="App_1.628_APKPure.xapk"'
     assert parse_download_metadata(final_url, disposition, "com.x") == ("1.628", 628)
+
+    variants_html = (
+        "<h2>All Variants of the App</h2>"
+        '<div class="group-title"><svg><use href="#x"></use></svg>armeabi-v7a</div>'
+        '<div class="apk"><span class="name one-line">3.0.4</span><span class="code one-line">(30004)</span>'
+        '<a class="download-btn" href="https://d.apkpure.com/b/XAPK/com.x?versionCode=30004&amp;nc=armeabi-v7a&amp;sv=32">'
+        "<svg></svg><span>Download</span></a></div>"
+        '<div class="group-title"><svg><use href="#x"></use></svg>arm64-v8a</div>'
+        '<div class="apk"><span class="name one-line">3.0.4</span><span class="code one-line">(30004)</span>'
+        '<a class="download-btn" href="https://d.apkpure.com/b/XAPK/com.x?versionCode=30004&amp;nc=arm64-v8a&amp;sv=26">'
+        "<svg></svg><span>Download</span></a></div>"
+        '<div class="old-versions-module"><div class="group-title">ignored</div></div>'
+    )
+    variants = parse_variants(variants_html)
+    assert [(v["arch"], v["version_code"]) for v in variants] == [("armeabi-v7a", 30004), ("arm64-v8a", 30004)]
+    assert (
+        select_variant_url(variants, 30004, "arm64-v8a")
+        == "https://d.apkpure.com/b/XAPK/com.x?versionCode=30004&nc=arm64-v8a&sv=26"
+    )
+    assert select_variant_url(variants, 30004, "x86") is None
+    assert select_variant_url(variants, 30005, "arm64-v8a") is None
+    assert parse_variants("<html>sem secao de variantes</html>") == []
+    assert (
+        build_download_url("com.x", "XAPK", 30004, "arm64-v8a")
+        == "https://d.apkpure.com/b/XAPK/com.x?versionCode=30004&nc=arm64-v8a"
+    )
+    assert build_download_url("com.x", "XAPK", None, "arm64-v8a") == "https://d.apkpure.com/b/XAPK/com.x?version=latest"
     print("self-check OK")
     return 0
 

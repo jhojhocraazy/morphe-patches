@@ -35,13 +35,13 @@ jobs:
       has_failures: ${{ steps.audit.outputs.has_failures }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -62,20 +62,20 @@ jobs:
       - name: Set up JDK 17
         id: java17
         if: steps.monitor.outputs.has_candidates == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
         if: steps.monitor.outputs.has_candidates == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       # Morphe CLI 2.7.0 is compiled for Java 21; Gradle keeps using JDK 17.
       - name: Set up JDK 21 for Morphe CLI
         id: java21
         if: steps.monitor.outputs.has_candidates == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -83,7 +83,7 @@ jobs:
       - name: Cache Morphe CLI jar
         id: cli_cache
         if: steps.monitor.outputs.has_candidates == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/morphe-cli.jar
           key: morphe-cli-${{ env.MORPHE_CLI_VERSION }}-${{ runner.os }}
