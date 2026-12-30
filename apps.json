@@ -11,8 +11,8 @@
   },
   "chordai": {
     "packageName": "com.chordai",
-    "currentVersion": "3.0.3",
-    "currentVersionCode": 30003,
+    "currentVersion": "3.0.4",
+    "currentVersionCode": 30004,
     "artifactType": "APKM",
     "requiredAbi": "arm64-v8a",
     "forbidNativePairip": true,
