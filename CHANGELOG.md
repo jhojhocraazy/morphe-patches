@@ -1,3 +1,13 @@
+## [1.1.2](https://github.com/jhojhocraazy/morphe-patches/compare/v1.1.1...v1.1.2) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **monitor:** Select arm64-v8a variant on APKPure and upgrade workflows to Node 24 actions ([b5c8129](https://github.com/jhojhocraazy/morphe-patches/commit/b5c8129db43ef05617838f34e90c1c52dd7ddf4d))
+
+### 🚀 Updated App Support
+
+* **chordai:** Update target to 3.0.4 ([c3e0469](https://github.com/jhojhocraazy/morphe-patches/commit/c3e04691d23e618ece86e188b2723946bafbd708))
+
 ## [1.1.1](https://github.com/jhojhocraazy/morphe-patches/compare/v1.1.0...v1.1.1) (2026-12-29)
 
 ### 🐛 Bug Fixes

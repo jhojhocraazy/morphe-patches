@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-29T19:59:27",
-  "description": "## [1.1.1](https://github.com/jhojhocraazy/morphe-patches/compare/v1.1.0...v1.1.1) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* Require Lyfta license bypass on non-root, document YouTube Music clients and standardize Sticker.ly patch name ([7581398](https://github.com/jhojhocraazy/morphe-patches/commit/75813989a6400209473a2b3cf87203b725c8de56))",
-  "download_url": "https://github.com/jhojhocraazy/morphe-patches/releases/download/v1.1.1/patches-1.1.1.mpp",
+  "created_at": "2026-12-31T00:48:46",
+  "description": "## [1.1.2](https://github.com/jhojhocraazy/morphe-patches/compare/v1.1.1...v1.1.2) (2026-12-31)\n\n### 🐛 Bug Fixes\n\n* **monitor:** Select arm64-v8a variant on APKPure and upgrade workflows to Node 24 actions ([b5c8129](https://github.com/jhojhocraazy/morphe-patches/commit/b5c8129db43ef05617838f34e90c1c52dd7ddf4d))\n\n### 🚀 Updated App Support\n\n* **chordai:** Update target to 3.0.4 ([c3e0469](https://github.com/jhojhocraazy/morphe-patches/commit/c3e04691d23e618ece86e188b2723946bafbd708))",
+  "download_url": "https://github.com/jhojhocraazy/morphe-patches/releases/download/v1.1.2/patches-1.1.2.mpp",
   "signature_download_url": "",
-  "version": "1.1.1"
+  "version": "1.1.2"
 }

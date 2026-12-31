@@ -45,7 +45,7 @@ A fonte de verdade de pacotes, versões, ABI e política de atualização é [`a
 ## 🩹 Patches
 
 <!-- PATCHES_START -->
-> **[v1.1.1](https://github.com/jhojhocraazy/morphe-patches/releases/tag/v1.1.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;7 patches no total
+> **[v1.1.2](https://github.com/jhojhocraazy/morphe-patches/releases/tag/v1.1.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;7 patches no total
 <details open>
 <summary>📦 Adobe Scan&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
@@ -67,7 +67,7 @@ A fonte de verdade de pacotes, versões, ABI e política de atualização é [`a
 
 **🎯 Versões suportadas:**
 
-| 3.0.3 |
+| 3.0.4 |
 | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Descrição | ⚙️&nbsp;Opções |
