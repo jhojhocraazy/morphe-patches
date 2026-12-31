@@ -25,6 +25,9 @@ LABEL_DEFAULTS = {
 ISSUE_MARKER_RE = re.compile(
     r"<!--\s*morphe-governance\s+app=(\S+)\s+version=(\S+)\s+status=(\S+)\s*-->"
 )
+# Squash-merge subject consumed by .github/scripts/generate_changelog.py:
+# "chore(<app>): update target to <version>" -> "### 🚀 Updated App Support" + patch bump.
+PR_TITLE_TEMPLATE = "chore({app}): update target to {version}"
 GIT_AUTHOR_NAME = "morphe-bot"
 GIT_AUTHOR_EMAIL = "morphe-bot@users.noreply.github.com"
 TAIL_CHARS = 2000
@@ -159,6 +162,11 @@ def format_apksigner(result: dict) -> str:
     return "\n".join(lines)
 
 
+def build_pr_title(app_key: str, new_version: str) -> str:
+    """Title (and squash-merge commit subject) that the release changelog recognizes."""
+    return PR_TITLE_TEMPLATE.format(app=app_key, version=new_version.strip())
+
+
 def build_pr_plan(
     app_key: str,
     result: dict,
@@ -188,7 +196,7 @@ def build_pr_plan(
     )
     artifact_sha = result.get("artifact_sha256") or "nao informado"
     patched_sha = result.get("patched_apk_sha256") or "nao informado"
-    title = f"chore({app_key}): update target to {new_version}"
+    title = build_pr_title(app_key, new_version)
     body = "\n".join(
         [
             f"## Atualizacao de alvo - `{app_key}`",
@@ -208,6 +216,9 @@ def build_pr_plan(
             format_apksigner(result),
             "",
             "A branch foi criada a partir de `main`; `main` nao foi alterada.",
+            "",
+            f"Merge: use **Squash and merge** mantendo o titulo `{title}` — o release automatico na `main` "
+            "reconhece `chore(<app>): update target to <versao>` como atualizacao de app suportado.",
         ]
     )
     return {

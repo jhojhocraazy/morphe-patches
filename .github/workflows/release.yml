@@ -2,12 +2,19 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    branches:
+      - main
+    paths:
+      - 'apps.json'
+      - 'patches/**'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -18,52 +25,86 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
+      - name: Guard
+        id: guard
+        run: |
+          set -euo pipefail
+          run=true
+          if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+            message="$(git log -1 --format=%B)"
+            subject="$(git log -1 --format=%s)"
+            if [[ "$message" == *"[skip ci]"* || "$subject" == "chore: release v"* || "$subject" == "chore: publish v"* ]]; then
+              run=false
+              echo "Release ignorado para o commit: ${subject}"
+            fi
+          fi
+          echo "run=${run}" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
+        if: "steps.guard.outputs.run == 'true'"
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
+        if: "steps.guard.outputs.run == 'true'"
         uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Python 3.12
+        if: "steps.guard.outputs.run == 'true'"
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Resolve version
+        id: version
+        if: "steps.guard.outputs.run == 'true'"
         run: |
           set -euo pipefail
-          GRADLE_VERSION=$(sed -n 's/^version = //p' gradle.properties)
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
+          CURRENT=$(sed -n 's/^version = //p' gradle.properties)
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            VERSION="$CURRENT"
+            echo "Disparo manual: publicando a versao atual do gradle.properties (${VERSION})."
           else
-            VERSION="$GRADLE_VERSION"
+            VERSION=$(python3 .github/scripts/generate_changelog.py --next-version)
+            if [[ "$VERSION" == "$CURRENT" ]]; then
+              echo "Nenhum commit exige bump desde a ultima tag (versao atual ${CURRENT}); nada a publicar."
+              VERSION=""
+            fi
           fi
-          if [[ "$VERSION" != "$GRADLE_VERSION" ]]; then
-            echo "Tag v${VERSION} does not match gradle.properties version ${GRADLE_VERSION}." >&2
+          if [[ -n "$VERSION" && ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Versao invalida: ${VERSION}" >&2
             exit 1
           fi
-          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
-          echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ -n "$VERSION" ]]; then
+            echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+            echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
+          fi
 
-      - name: Build .mpp
-        run: ./gradlew clean buildAndroid --console=plain
+      - name: Bump gradle.properties
+        if: "steps.version.outputs.version != ''"
+        run: |
+          set -euo pipefail
+          sed -i "s/^version = .*/version = ${VERSION}/" gradle.properties
+          grep -q "^version = ${VERSION}$" gradle.properties
+          grep '^version = ' gradle.properties
 
-      - name: Generate patches-list.json
-        run: ./gradlew generatePatchesList --console=plain
+      - name: Build .mpp and generate patches-list.json
+        if: "steps.version.outputs.version != ''"
+        run: ./gradlew clean generatePatchesList --console=plain
 
       - name: Validate .mpp integrity
+        if: "steps.version.outputs.version != ''"
         run: |
           python - <<'PY'
+          import os
           import pathlib
           import sys
           import zipfile
 
+          version = os.environ["VERSION"]
           bundles = [
               path
               for path in sorted(pathlib.Path("patches/build/libs").glob("*.mpp"))
@@ -73,6 +114,9 @@ jobs:
               sys.exit(f"Expected exactly 1 main .mpp, found {len(bundles)}: {bundles}")
 
           bundle = bundles[0]
+          if bundle.name != f"patches-{version}.mpp":
+              sys.exit(f"Unexpected .mpp name {bundle.name!r}; expected 'patches-{version}.mpp'")
+
           with zipfile.ZipFile(bundle) as archive:
               bad = archive.testzip()
               if bad is not None:
@@ -88,6 +132,7 @@ jobs:
           PY
 
       - name: Generate changelog and release metadata
+        if: "steps.version.outputs.version != ''"
         run: |
           python3 .github/scripts/generate_changelog.py \
             --version "$VERSION" \
@@ -95,19 +140,64 @@ jobs:
             --notes-out release-notes.md
 
       - name: Generate README patches list
+        if: "steps.version.outputs.version != ''"
         run: python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
 
-      - name: Generate SHA256SUMS.txt
+      - name: Generate SHA256SUMS.txt and verify release metadata
+        if: "steps.version.outputs.version != ''"
         run: |
           set -euo pipefail
+          rm -rf release
           mkdir -p release
-          cp patches/build/libs/patches-*.mpp release/
-          rm -f release/*-sources.mpp release/*-javadoc.mpp
+          cp "patches/build/libs/patches-${VERSION}.mpp" "release/patches-${VERSION}.mpp"
           cp patches-list.json release/
-          (cd release && sha256sum -- *.mpp patches-list.json > SHA256SUMS.txt)
+          (cd release && sha256sum -- "patches-${VERSION}.mpp" patches-list.json > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
+          python3 - <<'PY'
+          import json
+          import os
+
+          version = os.environ["VERSION"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          bundle = json.load(open("patches-bundle.json", encoding="utf-8"))
+          patches_list = json.load(open("patches-list.json", encoding="utf-8"))
+          expected_url = f"https://github.com/{repo}/releases/download/v{version}/patches-{version}.mpp"
+          problems = []
+          if bundle.get("version") != version:
+              problems.append(f"patches-bundle.json version={bundle.get('version')!r} != {version!r}")
+          if bundle.get("download_url") != expected_url:
+              problems.append(f"patches-bundle.json download_url={bundle.get('download_url')!r} != {expected_url!r}")
+          if patches_list.get("version") != version:
+              problems.append(f"patches-list.json version={patches_list.get('version')!r} != {version!r}")
+          if not os.path.isfile(f"release/patches-{version}.mpp"):
+              problems.append(f"release asset patches-{version}.mpp missing")
+          if problems:
+              raise SystemExit("; ".join(problems))
+          print(f"OK: patches-bundle.json aponta para {expected_url}")
+          PY
+
+      - name: Commit release metadata, tag and push
+        if: "steps.version.outputs.version != ''"
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties CHANGELOG.md README.md patches-list.json patches-bundle.json
+          if git diff --cached --quiet; then
+            echo "Release metadata already up to date"
+          else
+            git commit -m "chore: release v${VERSION} [skip ci]"
+          fi
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            echo "Tag v${VERSION} already exists; reusing it"
+          else
+            git tag -a "v${VERSION}" -m "Release v${VERSION}"
+          fi
+          git push origin "HEAD:main"
+          git push origin "refs/tags/v${VERSION}"
 
       - name: Publish GitHub release
+        if: "steps.version.outputs.version != ''"
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
@@ -115,21 +205,3 @@ jobs:
           files: |
             release/*
           prerelease: ${{ contains(env.TAG, '-') }}
-
-      - name: Publish release metadata
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/release-metadata"
-          cp patches-bundle.json patches-list.json CHANGELOG.md README.md "$RUNNER_TEMP/release-metadata/"
-          git fetch --depth=1 origin main
-          git checkout -f -B main FETCH_HEAD
-          cp "$RUNNER_TEMP/release-metadata/"* .
-          git add patches-bundle.json patches-list.json CHANGELOG.md README.md
-          if git diff --cached --quiet; then
-            echo "Release metadata already up to date"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: publish v${VERSION} metadata [skip ci]"
-          git push origin main
